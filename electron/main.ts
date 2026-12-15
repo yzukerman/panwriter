@@ -11,7 +11,8 @@ import { Message } from './preload'
 import { clearRecentFiles, getRecentFiles } from './recentFiles'
 import { loadSettings } from './settings'
 
-const { autoUpdater } = require('electron-updater')
+// Fork builds are updated manually. Never contact the upstream update feed,
+// even when an existing settings.yaml enables autoUpdateApp.
 require('fix-path')() // needed to execute pandoc on macOS prod build
 
 let appWillQuit = false
@@ -193,15 +194,6 @@ const createWindow = async (filePath?: string, toImport=false, wasCreatedOnStart
     } else if (windows.length === 0) {
       const emptyStartupWindow = !(initialFilePath || initialFileIsToImport)
       createWindow(initialFilePath, initialFileIsToImport, emptyStartupWindow)
-    }
-    try {
-      const settings = await settingsPromise
-      if (settings.autoUpdateApp && process.platform !== 'darwin') {
-        autoUpdater.allowPrerelease = false
-        autoUpdater.checkForUpdatesAndNotify()
-      }
-    } catch (e) {
-      console.warn('autoUpdater failed', e)
     }
   })
 })()

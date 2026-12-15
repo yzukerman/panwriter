@@ -41,5 +41,5 @@ export interface Settings {
 }
 
 export const defaultSettings: Settings = {
-  autoUpdateApp: true
+  autoUpdateApp: false
 }
