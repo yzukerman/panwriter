@@ -25,15 +25,20 @@ Install git (if you haven't already) and [install Volta](https://docs.volta.sh/g
 
     git clone git@github.com:mb21/panwriter.git
     cd panwriter
-    npm ci
+    npm ci --legacy-peer-deps
 
     ## To run the app in development mode:
     npm run electron:dev
 
     ## To build distributable app package (goes to ./dist):
-    npm dist
+    npm run dist:linux  # Linux x64 AppImage
+    # On an Apple Silicon Mac: npm run dist:mac
 
 Check out the `package.json` for more scripts to run.
+
+See [DEVELOPMENT.md](DEVELOPMENT.md) for Ubuntu/Fedora dependencies, macOS
+ad-hoc signing, CI installers, and manual installation. Fork builds never
+download upstream automatic updates; install newer fork artifacts manually.
 
 
 ## Powered by

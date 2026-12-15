@@ -12,14 +12,23 @@
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "lint": "eslint src",
+    "lint:electron": "eslint electron --ext .ts --env node",
+    "typecheck": "tsc --noEmit && tsc -p electron --noEmit",
+    "test:ci": "react-scripts test --watchAll=false --runInBand",
+    "test:build-config": "node --test scripts/build-config.test.cjs",
+    "smoke": "electron scripts/smoke.cjs",
     "tsc": "tsc",
     "electron": "electron .",
     "electron:tsc": "tsc -p electron",
     "electron:dev": "concurrently \"BROWSER=none npm start\" \"wait-on http://127.0.0.1:3000 && npm run electron:tsc && ELECTRON_IS_DEV=1 electron .\"",
     "electron:build": "npm run build && npm run electron:tsc",
-    "dist": "npm run electron:build && electron-builder",
-    "dist-all": "npm run electron:build && electron-builder -mlw",
-    "release": "npm run electron:build && electron-builder -mlw --publish always",
+    "dist": "npm run electron:build && electron-builder --publish never",
+    "dist:linux": "npm run electron:build && npm run package:linux",
+    "dist:mac": "npm run electron:build && npm run package:mac",
+    "package:linux": "electron-builder --linux AppImage --x64 --publish never",
+    "package:mac": "electron-builder --mac dmg --arm64 --config build-config/mac-adhoc.cjs --publish never",
+    "dist-all": "npm run electron:build && electron-builder -mlw --publish never",
+    "release": "npm run dist-all",
     "website:build": "BUILD_PATH=try PUBLIC_URL='/try' INLINE_RUNTIME_CHUNK=false react-scripts build"
   },
   "repository": "https://github.com/mb21/panwriter",
@@ -29,7 +38,6 @@
   ],
   "author": "Mauro Bieg",
   "License": "GPL-3.0-or-later",
-  "publish": "github",
   "private": true,
   "eslintConfig": {
     "extends": [
@@ -47,6 +55,8 @@
   },
   "build": {
     "extends": null,
+    "publish": null,
+    "artifactName": "${productName}-${version}-${os}-${arch}.${ext}",
     "files": [
       "build/**/*"
     ],

@@ -1,0 +1,99 @@
+name: Build and test
+
+on:
+  pull_request:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux x64 AppImage
+            os: ubuntu-24.04
+            arch: x64
+            package: linux
+            artifact: panwriter-linux-x64
+            pattern: dist/*.AppImage
+          - name: macOS ARM64 DMG (ad-hoc)
+            os: macos-15
+            arch: arm64
+            package: mac
+            artifact: panwriter-macos-arm64
+            pattern: dist/*.dmg
+    env:
+      CI: 'true'
+      CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - name: Verify native runner architecture
+        env:
+          EXPECTED_ARCH: ${{ matrix.arch }}
+        run: node -e "if (process.arch !== process.env.EXPECTED_ARCH) throw new Error('Unexpected runner architecture ' + process.arch)"
+      - name: Install Linux runtime and test dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-3-0t64 libnss3 libnspr4 libasound2t64 libgbm1 libxss1 libxtst6 libxkbcommon0 libatk-bridge2.0-0t64 libcups2t64 libdrm2 libfuse2t64 xvfb xauth
+      - run: npm ci --legacy-peer-deps
+      - name: Static analysis
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run lint:electron
+          node --check scripts/smoke.cjs
+      - run: npm run test:ci
+      - run: npm run test:build-config
+      - name: Production build
+        # The locked gridtables package ships maps referencing missing sources.
+        # Avoid these upstream map warnings without relaxing CI error handling.
+        env:
+          GENERATE_SOURCEMAP: 'false'
+        run: npm run electron:build
+      - name: Linux launch smoke test
+        if: runner.os == 'Linux'
+        # Some hosted Ubuntu AppArmor profiles block unprivileged user namespaces.
+        # This exception applies only to the disposable CI smoke process.
+        run: xvfb-run -a npm run smoke -- --no-sandbox
+      - name: macOS launch smoke test
+        if: runner.os == 'macOS'
+        run: npm run smoke
+      - name: Package installer without publishing
+        run: npm run package:${{ matrix.package }}
+      - name: Verify macOS signature and packaged launch
+        if: runner.os == 'macOS'
+        run: |
+          codesign --verify --deep --strict --verbose=2 dist/mac-arm64/PanWriter.app
+          codesign --display --verbose=2 dist/mac-arm64/PanWriter.app 2>&1 | tee dist/codesign.txt
+          grep -q 'Signature=adhoc' dist/codesign.txt
+          lipo -verify_arch arm64 dist/mac-arm64/PanWriter.app/Contents/MacOS/PanWriter
+          npm run smoke -- dist/mac-arm64/PanWriter.app/Contents/Resources/app.asar/build/electron/main.js
+      - name: Verify Linux packaged launch
+        if: runner.os == 'Linux'
+        run: xvfb-run -a npm run smoke -- dist/linux-unpacked/resources/app.asar/build/electron/main.js --no-sandbox
+      - name: Upload installer
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}-${{ github.run_number }}
+          path: ${{ matrix.pattern }}
+          if-no-files-found: error
+          retention-days: 14
