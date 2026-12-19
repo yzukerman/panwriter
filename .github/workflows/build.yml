@@ -97,7 +97,7 @@ jobs:
           codesign --verify --deep --strict --verbose=2 dist/mac-arm64/PanWriter.app
           codesign --display --verbose=2 dist/mac-arm64/PanWriter.app 2>&1 | tee dist/codesign.txt
           grep -q 'Signature=adhoc' dist/codesign.txt
-          lipo -verify_arch arm64 dist/mac-arm64/PanWriter.app/Contents/MacOS/PanWriter
+          lipo dist/mac-arm64/PanWriter.app/Contents/MacOS/PanWriter -verify_arch arm64
           npm run smoke -- dist/mac-arm64/PanWriter.app/Contents/Resources/app.asar/build/electron/main.js
       - name: Verify Linux packaged launch
         if: runner.os == 'Linux'
