@@ -17,6 +17,9 @@ jobs:
   build:
     name: ${{ matrix.name }}
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     timeout-minutes: 35
     strategy:
       fail-fast: false
@@ -34,6 +37,12 @@ jobs:
             package: mac
             artifact: panwriter-macos-arm64
             pattern: dist/*.dmg
+          - name: Windows x64 NSIS
+            os: windows-2022
+            arch: x64
+            package: win
+            artifact: panwriter-windows-x64
+            pattern: dist/*.exe
     env:
       CI: 'true'
       CSC_IDENTITY_AUTO_DISCOVERY: 'false'
@@ -77,6 +86,9 @@ jobs:
       - name: macOS launch smoke test
         if: runner.os == 'macOS'
         run: npm run smoke
+      - name: Windows launch smoke test
+        if: runner.os == 'Windows'
+        run: npm run smoke
       - name: Package installer without publishing
         run: npm run package:${{ matrix.package }}
       - name: Verify macOS signature and packaged launch
@@ -90,6 +102,9 @@ jobs:
       - name: Verify Linux packaged launch
         if: runner.os == 'Linux'
         run: xvfb-run -a npm run smoke -- dist/linux-unpacked/resources/app.asar/build/electron/main.js --no-sandbox
+      - name: Verify Windows packaged launch
+        if: runner.os == 'Windows'
+        run: npm run smoke -- dist/win-unpacked/resources/app.asar/build/electron/main.js
       - name: Upload installer
         uses: actions/upload-artifact@v4
         with:
