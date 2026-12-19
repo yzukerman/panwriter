@@ -7,8 +7,8 @@
   "main": "build/electron/main.js",
   "scripts": {
     "start": "react-scripts --openssl-legacy-provider start",
-    "build": "INLINE_RUNTIME_CHUNK=false react-scripts --openssl-legacy-provider build",
-    "postinstall": "cp node_modules/pagedjs/dist/paged.polyfill.js public && cp -r node_modules/katex/dist/ public/katex && cp node_modules/markdown-it-texmath/css/texmath.css public/katex",
+    "build": "node scripts/build.cjs",
+    "postinstall": "node scripts/copy-assets.cjs",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "lint": "eslint src",
@@ -29,7 +29,8 @@
     "package:mac": "electron-builder --mac dmg --arm64 --config build-config/mac-adhoc.cjs --publish never",
     "dist-all": "npm run electron:build && electron-builder -mlw --publish never",
     "release": "npm run dist-all",
-    "website:build": "BUILD_PATH=try PUBLIC_URL='/try' INLINE_RUNTIME_CHUNK=false react-scripts build"
+    "website:build": "BUILD_PATH=try PUBLIC_URL='/try' INLINE_RUNTIME_CHUNK=false react-scripts build",
+    "package:win": "electron-builder --win nsis --x64 --publish never"
   },
   "repository": "https://github.com/mb21/panwriter",
   "keywords": [
