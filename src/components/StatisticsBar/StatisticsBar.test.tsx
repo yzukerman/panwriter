@@ -31,6 +31,19 @@ const render = (markdown: string, ranges: statistics.TextRange[] = []) => {
 }
 const flush = () => act(() => { jest.advanceTimersByTime(120) })
 
+test('shows a document grade estimate and explains unavailable scores', () => {
+  render('The cat sat on the mat.')
+  flush()
+  expect(container.textContent).toContain('FK grade (English): -1.4')
+  expect(container.textContent).toContain('FK reading ease: 116.1')
+  expect(container.querySelectorAll('span')[1].getAttribute('title')).toContain('approximate syllables')
+  render('123')
+  flush()
+  expect(container.textContent).toContain('FK grade (English): —')
+  expect(container.textContent).toContain('FK reading ease: —')
+  expect(container.querySelectorAll('span')[1].getAttribute('aria-label')).toContain('unavailable')
+})
+
 test('debounces edits and analyzes only the latest document', () => {
   const analyze = jest.spyOn(statistics, 'analyzeDocument')
   render('First')
@@ -39,7 +52,7 @@ test('debounces edits and analyzes only the latest document', () => {
   flush()
   expect(analyze).toHaveBeenCalledTimes(1)
   expect(analyze).toHaveBeenCalledWith('First second')
-  expect(container.textContent).toBe('2 words · 12 characters')
+  expect(container.querySelector('span')?.textContent).toBe('2 words · 12 characters')
   expect(container.querySelector('span')?.getAttribute('title')).toContain('11 characters without whitespace')
 })
 
@@ -62,13 +75,13 @@ test('document replacement never displays stale selection statistics', () => {
   expect(container.textContent).not.toContain('Selected:')
   expect(container.firstElementChild?.getAttribute('aria-busy')).toBe('true')
   flush()
-  expect(container.textContent).toBe('1 word · 3 characters')
+  expect(container.querySelector('span')?.textContent).toBe('1 word · 3 characters')
 })
 
 test('empty documents and source-only selections display zero counts', () => {
   render('')
   flush()
-  expect(container.textContent).toBe('0 words · 0 characters')
+  expect(container.querySelector('span')?.textContent).toBe('0 words · 0 characters')
   render('**Word**', [{ from: 0, to: 2 }])
   flush()
   expect(container.textContent).toContain('Selected: 0 words · 0 characters')
@@ -89,5 +102,12 @@ test('a parser error cannot interrupt editing and the next edit recovers', () =>
   expect(container.textContent).toBe('Statistics unavailable')
   render('Recovered')
   flush()
-  expect(container.textContent).toBe('1 word · 9 characters')
+  expect(container.querySelector('span')?.textContent).toBe('1 word · 9 characters')
+})
+
+test('displays negative reading ease as zero', () => {
+  render('Biogeographical.')
+  flush()
+  expect(container.textContent).toContain('FK reading ease: 0.0')
+  expect(container.textContent).toContain('FK grade (English): College graduate')
 })
