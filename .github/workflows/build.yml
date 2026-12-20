@@ -110,7 +110,7 @@ jobs:
         if: runner.os == 'Windows'
         run: npm run smoke -- dist/win-unpacked/resources/app.asar/build/electron/main.js
       - name: Upload installer
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: ${{ matrix.artifact }}-${{ github.run_number }}
           path: ${{ matrix.pattern }}
