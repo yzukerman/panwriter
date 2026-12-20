@@ -37,6 +37,70 @@ are nonempty readable blocks, including headings, list items, and table cells.
 Disjoint selections are counted separately, so separate fragments do not join
 into a word or add artificial separators between ranges.
 
+### Flesch–Kincaid grade and reading ease estimates
+
+The status bar shows **FK grade (English)** and **FK reading ease** (Flesch
+Reading Ease). Both describe the whole document, even when text is selected.
+Values are displayed to one decimal. Higher reading ease means easier text,
+typically on a 0–100 scale; negative scores are shown as zero, while values above
+100 are retained. These estimates describe text complexity, not writing quality
+or technical accuracy.
+
+The grade display depends on the unrounded reading ease score:
+
+| Reading ease | Grade display |
+| --- | --- |
+| 0 to below 30 | College graduate |
+| 30 through 50 | College |
+| Above 50 | Numeric US school grade |
+
+The underlying numeric grade is retained, including negative grades. Empty text
+or unsupported scripts show `—` for both measures.
+
+Reading ease uses `206.835 − 1.015 × words/sentences − 84.6 × syllables/words`
+([formula reference](https://www.ihs.gov/sites/healthcommunications/themes/responsive2017/display_objects/documents/Readability_Tools.pdf)).
+The grade formula is `0.39 × words/sentences + 11.8 × syllables/words − 15.59`
+([formula reference](https://languagelog.ldc.upenn.edu/myl/LibermanSHEL12.pdf)).
+
+Both formulas use the same readable Markdown blocks as the counts. Accented
+Latin letters are normalized for the syllable heuristic. Tokens containing
+numbers (including dates, decades such as `1950s`, and product names such as
+`59FIFTY`) are omitted from readability word and syllable totals. Sentence
+fragments containing only omitted tokens are excluded from the readability
+sentence total. The displayed document word count still includes numbers. This
+omission avoids guessing context-dependent number pronunciations.
+
+Only valid YAML mappings or empty headers are excluded as front matter; malformed
+headers remain readable Markdown.
+
+Syllables are estimated from English vowel groups, with a silent-final-e rule,
+consonant-le handling, and separate hyphenated components. This is a spelling
+heuristic, not a pronunciation dictionary. Irregular words, names, acronyms, and
+short passages can produce misleading results. English is not detected: other
+languages written with unaccented Latin letters can still produce a number that
+must not be interpreted as a valid grade. Hover or focus the grade for its caveat.
+No dependency is added; analysis reuses the existing debounce and cached document.
+
+Manual checks:
+
+- Type English prose and confirm both estimates update after typing stops.
+- Edit code, math, or link destinations; both estimates should stay unchanged.
+- Select text; selection counts should update while readability stays document-wide.
+- Empty the document; both estimates should show `—`.
+- Enter `Biogeographical.`; expect `FK reading ease: 0.0` and a grade label of
+  `College graduate`.
+- Try English paragraphs with accented names, dates, `1950s`, and `59FIFTY`;
+  these should not make both estimates unavailable.
+- Hide and reopen the bar and narrow the window; the statistics should remain
+  accessible without changing the document or its dirty state.
+
+Readability verification on Linux: 77 unit/component tests, both TypeScript
+checks, renderer and Electron lint, and production build. Full-document Electron
+checks exercised accented names, dates, decades, product names, and actual
+CodeMirror selections. The user confirmed the grade labels in manual testing.
+Native macOS/Windows verification remains outstanding. No reading-time feature
+or new dependency is included.
+
 ### Statistics implementation notes
 
 `src/statistics/textStatistics.ts` is independent of React, CodeMirror, Electron,
