@@ -90,6 +90,10 @@ jobs:
         if: runner.os == 'Windows'
         run: npm run smoke
       - name: Package installer without publishing
+        env:
+          # Builder otherwise skips signing for pull_request events. The Mac
+          # configuration uses identity '-' (ad-hoc), with no signing secrets.
+          CSC_FOR_PULL_REQUEST: ${{ runner.os == 'macOS' && 'true' || 'false' }}
         run: npm run package:${{ matrix.package }}
       - name: Verify macOS signature and packaged launch
         if: runner.os == 'macOS'
