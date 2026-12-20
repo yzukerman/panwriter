@@ -1,0 +1,74 @@
+name: Signed macOS release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: signed-macos-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/master' && github.repository == 'yzukerman/panwriter'
+    runs-on: macos-15
+    timeout-minutes: 60
+    env:
+      CI: 'true'
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24.12.0'
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - name: Validate code and configuration
+        run: |
+          npm run typecheck
+          npm run lint
+          npm run lint:electron
+          npm run test:ci
+          npm run test:build-config
+      - name: Build application
+        env:
+          GENERATE_SOURCEMAP: 'false'
+        run: npm run electron:build
+      - name: Sign and notarize ARM64 DMG
+        env:
+          CSC_LINK: ${{ secrets.MAC_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.MAC_CSC_KEY_PASSWORD }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ secrets.APPLE_APP_SPECIFIC_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          for name in CSC_LINK CSC_KEY_PASSWORD APPLE_ID APPLE_APP_SPECIFIC_PASSWORD APPLE_TEAM_ID; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required secret: $name"
+              exit 1
+            fi
+          done
+          npx --no-install electron-builder --mac dmg --arm64 --config build-config/mac-release.cjs --publish never
+          codesign --verify --deep --strict --verbose=2 dist/mac-arm64/PanWriter.app
+          codesign --display --verbose=2 dist/mac-arm64/PanWriter.app
+          actual_team="$(codesign --display --verbose=2 dist/mac-arm64/PanWriter.app 2>&1 | sed -n 's/^TeamIdentifier=//p')"
+          if [[ "$actual_team" != "$APPLE_TEAM_ID" ]]; then
+            echo "::error::Signing certificate does not belong to the configured Apple team"
+            exit 1
+          fi
+          xcrun stapler validate dist/mac-arm64/PanWriter.app
+          spctl --assess --type execute --verbose=2 dist/mac-arm64/PanWriter.app
+          lipo dist/mac-arm64/PanWriter.app/Contents/MacOS/PanWriter -verify_arch arm64
+      - name: Upload signed installer
+        uses: actions/upload-artifact@v6
+        with:
+          name: panwriter-macos-arm64-signed-${{ github.run_number }}
+          path: dist/*.dmg
+          if-no-files-found: error
+          retention-days: 14
