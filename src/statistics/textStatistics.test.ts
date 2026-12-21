@@ -1,5 +1,13 @@
 import { expect, test } from '@jest/globals'
-import { analyzeDocument, getSelectionStatistics, getTextStatistics, mergeRanges } from './textStatistics'
+import { analyzeDocument as analyzeBody, getSelectionStatistics, mergeRanges } from './textStatistics'
+
+import { parseYaml } from '../renderPreview/convertYaml'
+
+const analyzeDocument = (markdown: string) => {
+  const { bodyMd } = parseYaml(markdown)
+  return analyzeBody(bodyMd, markdown.length - bodyMd.length)
+}
+const getTextStatistics = (markdown: string) => analyzeDocument(markdown).statistics
 
 test('counts words, Unicode code points, sentences, and readable blocks', () => {
   expect(getTextStatistics('Hello world! How are you?\n\nFine.')).toEqual({
@@ -180,4 +188,18 @@ test('opening horizontal rule and malformed metadata do not swallow prose select
   const from = markdown.indexOf('The southern')
   expect(document.blocks.some(block => block.text.includes('The southern'))).toBe(true)
   expect(getSelectionStatistics(document, [{ from, to: from + 12 }], markdown.length).words).toBe(2)
+})
+
+
+test.each([
+  ['- [x] Done &amp; \\*literal\\* end', ['Done', '&amp;', 'literal', 'end']],
+  ['[Visible &amp; label]{.class} then &#65; text', ['Visible', '&amp;', 'label', 'then', '&#65;', 'text']],
+  ['Unmatched * markers ** and &amp; decoded text', ['Unmatched', 'markers', 'and', '&amp;', 'decoded text']]
+])('collapsed text retains exact selection offsets after plugin trimming: %s', (markdown, fragments) => {
+  for (const fragment of fragments) {
+    const count = selected(markdown, fragment)
+    const decoded = fragment === '&amp;' ? '&' : fragment === '&#65;' ? 'A' : fragment
+    expect(count.characters).toBe(Array.from(decoded).length)
+  }
+  expect(selected(markdown, markdown)).toEqual(getTextStatistics(markdown))
 })

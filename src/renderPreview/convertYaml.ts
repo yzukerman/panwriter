@@ -1,31 +1,22 @@
 import jsYaml from 'js-yaml'
 import { Doc, Meta } from '../appState/AppState'
 
-// from https://github.com/dworthen/js-yaml-front-matter/blob/master/src/index.js#L14
-const yamlFrontRe = /^(-{3}(?:\n|\r)([\w\W]+?)(?:\n|\r)-{3})?([\w\W]*)*/
+// Keep the body as an exact suffix so editor selections can use its source offset.
+const yamlFrontRe = /^(?:\uFEFF)?---[ \t]*\r?\n([\s\S]*?)^(?:---|\.\.\.)[ \t]*(?=\r?$)/m
 
 export const parseYaml = (md: string) => {
-  let yamlStr = ''
-    , bodyMd = md
-    , meta: Meta = {}
-    , yaml
-    , results = yamlFrontRe.exec(md)
-  try {
-    yaml = results?.[2]
-    if (yaml) {
-      const metaObj = jsYaml.load(yaml, {schema: jsYaml.JSON_SCHEMA})
-      if (typeof metaObj === 'object' && !(metaObj instanceof Array) ) {
-        yamlStr = yaml
-        bodyMd = results?.[3] || ''
-        meta = metaObj as Meta
-      } else {
-        console.warn("YAML wasn't an object")
+  const match = yamlFrontRe.exec(md)
+  if (match?.index === 0) {
+    try {
+      const data = jsYaml.load(match[1], { schema: jsYaml.JSON_SCHEMA })
+      if (data == null || (typeof data === 'object' && !Array.isArray(data))) {
+        return { yaml: match[1].replace(/\r?\n$/, ''), bodyMd: md.slice(match[0].length), meta: (data || {}) as Meta }
       }
+    } catch (error) {
+      console.warn('Could not parse YAML', (error as Error).message)
     }
-  } catch(e) {
-    console.warn("Could not parse YAML", (e as Error).message)
   }
-  return { yaml: yamlStr, bodyMd, meta }
+  return { yaml: '', bodyMd: md, meta: {} as Meta }
 }
 
 export const serializeMetaToMd = (doc: Doc): string => {

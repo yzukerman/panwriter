@@ -8,6 +8,7 @@ import { MetaEditor }   from '../MetaEditor/MetaEditor'
 import { Preview }      from '../Preview/Preview'
 import { Toolbar }      from '../Toolbar/Toolbar'
 import { IpcApi } from '../../../electron/preload'
+import { parseYaml } from '../../renderPreview/convertYaml'
 import { renderPreview } from '../../renderPreview/renderPreview'
 import { StatisticsBar } from '../StatisticsBar/StatisticsBar'
 import { loadStatisticsVisibility, saveStatisticsVisibility } from '../StatisticsBar/visibility'
@@ -25,21 +26,24 @@ declare global {
 }
 
 export const App = () => {
-  const [state, dispatch] = useReducer(appStateReducer, initialState)
-  const [statisticsOpen, setStatisticsOpen] = useState(loadStatisticsVisibility)
+  const [state, dispatch] = useReducer(appStateReducer, undefined, () => ({ ...initialState, statisticsOpen: loadStatisticsVisibility() }))
+  const { statisticsOpen } = state
   // CodeMirror offsets use LF even when a newly opened file retains CRLF.
   const statisticsMarkdown = useMemo(() => state.doc.md.replace(/\r\n?/g, '\n'), [state.doc.md])
+  const statisticsBody = useMemo(() => state.doc.bodyMd.replace(/\r\n?/g, '\n'), [state.doc.bodyMd])
+  const sourceOffset = statisticsMarkdown.length - statisticsBody.length
   const [selection, setSelection] = useState<{ markdown: string; ranges: TextRange[] }>()
   const onSelectionChange = useCallback((markdown: string, ranges: TextRange[]) => {
     setSelection(previous => {
       if (!ranges.length) return undefined
-      if (previous?.markdown === markdown && JSON.stringify(previous.ranges) === JSON.stringify(ranges)) return previous
+      if (previous?.markdown === markdown && previous.ranges.length === ranges.length
+        && ranges.every((range, index) => range.from === previous.ranges[index].from && range.to === previous.ranges[index].to)) return previous
       return { markdown, ranges }
     })
   }, [])
   window.ipcApi?.setStateAndDispatch(state, dispatch)
 
-  useEffect(() => window.ipcApi?.on.toggleStatistics(() => setStatisticsOpen(open => !open)), [])
+  useEffect(() => window.ipcApi?.on.toggleStatistics(() => dispatch({ type: 'toggleStatistics' })), [])
 
   useEffect(() => saveStatisticsVisibility(statisticsOpen), [statisticsOpen])
 
@@ -70,7 +74,7 @@ export const App = () => {
         ref={state.previewDivRef}
         paginated={state.paginated}
         />
-      { statisticsOpen ? <StatisticsBar markdown={statisticsMarkdown}
+      { statisticsOpen ? <StatisticsBar markdown={statisticsBody} sourceOffset={sourceOffset}
         ranges={state.split !== 'onlyPreview' && !state.metaEditorOpen && selection?.markdown === statisticsMarkdown ? selection.ranges : []} /> : null }
     </div>
   );
@@ -79,14 +83,13 @@ export const App = () => {
 const initialState: AppState = {
   doc: {
     md: window.ipcApi ? '' : websiteText
-  , yaml: ''
-  , bodyMd: ''
-  , meta: {}
+  , ...parseYaml(window.ipcApi ? '' : websiteText)
   , html: ''
   , fileName: 'Untitled'
   , filePath: undefined
   , fileDirty: false
   }
+, statisticsOpen: true
 , metaEditorOpen: false
 , settings: defaultSettings
 , split: 'onlyEditor'

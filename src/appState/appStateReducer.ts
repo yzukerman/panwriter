@@ -7,9 +7,11 @@ import { Action } from './Action'
 export const appStateReducer = (state: AppState, action: Action): AppState => {
   switch (action.type) {
     case 'closeMetaEditorAndSetMd': {
+      const md = serializeMetaToMd(state.doc)
       const doc = {
         ...state.doc,
-        md: serializeMetaToMd(state.doc),
+        ...parseYaml(md),
+        md,
         fileDirty: true
       }
       return { ...state, doc }
@@ -58,6 +60,9 @@ export const appStateReducer = (state: AppState, action: Action): AppState => {
     }
     case 'toggleMetaEditorOpen': {
       return { ...state, metaEditorOpen: !state.metaEditorOpen }
+    }
+    case 'toggleStatistics': {
+      return { ...state, statisticsOpen: !state.statisticsOpen }
     }
     case 'togglePaginated': {
       return { ...state, paginated: !state.paginated }

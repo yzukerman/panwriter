@@ -1,6 +1,10 @@
 import { expect, test } from '@jest/globals'
 import { estimateSyllables, formatReadabilityGrade, getReadabilityGrade, getReadabilityScores } from './readability'
-import { analyzeDocument } from './textStatistics'
+import { analyzeDocument as analyzeBody } from './textStatistics'
+
+import { parseYaml } from '../renderPreview/convertYaml'
+
+const analyzeDocument = (markdown: string) => analyzeBody(parseYaml(markdown).bodyMd)
 
 test.each([
   ['cat', 1], ['make', 1], ['table', 2], ['banana', 3],

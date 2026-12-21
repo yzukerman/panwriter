@@ -2,6 +2,7 @@ import { afterEach, beforeEach, expect, jest, test } from '@jest/globals'
 import ReactDOM from 'react-dom'
 import { act } from 'react-dom/test-utils'
 import * as statistics from '../../statistics/textStatistics'
+import { parseYaml } from '../../renderPreview/convertYaml'
 import { StatisticsBar } from './StatisticsBar'
 
 let container: HTMLDivElement
@@ -25,9 +26,11 @@ afterEach(() => {
 })
 
 const render = (markdown: string, ranges: statistics.TextRange[] = []) => {
+  markdown = markdown.replace(/\r\n?/g, '\n')
+  const { bodyMd } = parseYaml(markdown)
   // ReactDOM needs act; this is not a Testing Library render helper.
   // eslint-disable-next-line testing-library/no-unnecessary-act
-  act(() => { ReactDOM.render(<StatisticsBar markdown={markdown} ranges={ranges} />, container) })
+  act(() => { ReactDOM.render(<StatisticsBar markdown={bodyMd} sourceOffset={markdown.length - bodyMd.length} ranges={ranges} />, container) })
 }
 const flush = () => act(() => { jest.advanceTimersByTime(120) })
 
@@ -51,7 +54,7 @@ test('debounces edits and analyzes only the latest document', () => {
   expect(analyze).not.toHaveBeenCalled()
   flush()
   expect(analyze).toHaveBeenCalledTimes(1)
-  expect(analyze).toHaveBeenCalledWith('First second')
+  expect(analyze).toHaveBeenCalledWith('First second', 0)
   expect(container.querySelector('span')?.textContent).toBe('2 words · 12 characters')
   expect(container.querySelector('span')?.getAttribute('title')).toContain('11 characters without whitespace')
 })
@@ -110,4 +113,24 @@ test('displays negative reading ease as zero', () => {
   flush()
   expect(container.textContent).toContain('FK reading ease: 0.0')
   expect(container.textContent).toContain('FK grade (English): College graduate')
+})
+
+
+test('shared body excludes metadata from counts and FK while preserving selection offsets', () => {
+  const prose = 'The cat sat on the mat.'
+  const markdown = '---\ntitle: Biogeographical\n---\n' + prose
+  const from = markdown.indexOf('cat')
+  render(markdown, [{ from, to: from + 3 }])
+  flush()
+  expect(container.textContent).toContain('6 words')
+  expect(container.textContent).toContain('FK grade (English): -1.4')
+  expect(container.textContent).toContain('FK reading ease: 116.1')
+  expect(container.textContent).toContain('Selected: 1 word · 3 characters')
+  const changed = markdown.replace('Biogeographical', 'A much longer metadata title')
+  const changedFrom = changed.indexOf('cat')
+  render(changed, [{ from: changedFrom, to: changedFrom + 3 }])
+  expect(container.textContent).not.toContain('Selected:')
+  flush()
+  expect(container.textContent).toContain('FK grade (English): -1.4')
+  expect(container.textContent).toContain('Selected: 1 word · 3 characters')
 })

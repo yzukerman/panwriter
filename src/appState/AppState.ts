@@ -3,6 +3,7 @@ import { RefObject } from 'react'
 export interface AppState {
   doc: Doc;
   metaEditorOpen: boolean;
+  statisticsOpen: boolean;
   settings: Settings
   split: ViewSplit;
   paginated: boolean;
