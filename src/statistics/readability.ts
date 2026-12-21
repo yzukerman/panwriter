@@ -1,4 +1,4 @@
-import { DocumentStatistics, wordTokens } from './textStatistics'
+import { countSentences, DocumentStatistics, wordTokens } from './textStatistics'
 
 // English spelling cannot determine pronunciation reliably. Keep this small
 // heuristic explicit rather than treating its output as a pronunciation lookup.
@@ -32,9 +32,7 @@ export const getReadabilityScores = (document: DocumentStatistics): ReadabilityS
     .filter(token => /\p{L}/u.test(token) && !/\p{N}/u.test(token))
     .map(token => token.normalize('NFD').replace(/\p{M}/gu, ''))
   const tokens = document.blocks.flatMap(block => proseWords(block.text))
-  const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
-  const sentences = document.blocks.reduce((count, block) => count + Array.from(segmenter.segment(block.text))
-    .filter(segment => proseWords(segment.segment).length > 0).length, 0)
+  const sentences = countSentences(document.blocks.map(block => block.text), text => proseWords(text).length > 0)
   // This is a spelling check, not language detection.
   if (!tokens.length || !sentences || tokens.some(token => !/^[a-z]+(?:['’\-‐‑][a-z]+)*$/i.test(token))) return null
   const syllables = tokens.reduce((sum, token) => sum + estimateSyllables(token), 0)

@@ -32,14 +32,17 @@ const sentenceSegmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
 export const wordTokens = (text: string): string[] => text.match(wordPattern) || []
 const words = (text: string) => wordTokens(text).length
 
+export const countSentences = (blocks: readonly string[], hasWords = (text: string) => words(text) > 0): number =>
+  blocks.reduce((count, block) => count + Array.from(sentenceSegmenter.segment(block))
+    .filter(segment => hasWords(segment.segment)).length, 0)
+
 const countText = (blocks: string[]): TextStatistics => {
   const text = blocks.join('\n\n')
   return {
     words: words(text),
     characters: Array.from(text).length,
     charactersWithoutWhitespace: Array.from(text.replace(/\s/gu, '')).length,
-    sentences: blocks.reduce((count, block) => count + Array.from(sentenceSegmenter.segment(block))
-      .filter(segment => words(segment.segment) > 0).length, 0),
+    sentences: countSentences(blocks),
     paragraphs: blocks.filter(block => block.trim().length > 0).length
   }
 }
@@ -117,16 +120,22 @@ const collapse = require('markdown-it/lib/rules_inline/text_collapse') as Parser
 parser.inline.ruler2.at('text_collapse', state => {
   let text = ''
   let source: TextRange[] = []
+  let lastText: Token | undefined
+  const finishRun = () => {
+    // The stock rule retains the last token of each adjacent text run.
+    if (lastText) lastText.meta = { text, source } as MappedText
+    text = ''
+    source = []
+    lastText = undefined
+  }
   for (const token of state.tokens) {
     if (token.type === 'text') {
       for (const range of tokenSource(token)) source.push(range)
       text += token.content
-      token.meta = { text, source } as MappedText
-    } else {
-      text = ''
-      source = []
-    }
+      lastText = token
+    } else finishRun()
   }
+  finishRun()
   return collapse(state)
 })
 

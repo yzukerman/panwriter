@@ -189,3 +189,17 @@ test('opening horizontal rule and malformed metadata do not swallow prose select
   expect(document.blocks.some(block => block.text.includes('The southern'))).toBe(true)
   expect(getSelectionStatistics(document, [{ from, to: from + 12 }], markdown.length).words).toBe(2)
 })
+
+
+test.each([
+  ['- [x] Done &amp; \\*literal\\* end', ['Done', '&amp;', 'literal', 'end']],
+  ['[Visible &amp; label]{.class} then &#65; text', ['Visible', '&amp;', 'label', 'then', '&#65;', 'text']],
+  ['Unmatched * markers ** and &amp; decoded text', ['Unmatched', 'markers', 'and', '&amp;', 'decoded text']]
+])('collapsed text retains exact selection offsets after plugin trimming: %s', (markdown, fragments) => {
+  for (const fragment of fragments) {
+    const count = selected(markdown, fragment)
+    const decoded = fragment === '&amp;' ? '&' : fragment === '&#65;' ? 'A' : fragment
+    expect(count.characters).toBe(Array.from(decoded).length)
+  }
+  expect(selected(markdown, markdown)).toEqual(getTextStatistics(markdown))
+})

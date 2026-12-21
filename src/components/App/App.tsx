@@ -36,7 +36,8 @@ export const App = () => {
   const onSelectionChange = useCallback((markdown: string, ranges: TextRange[]) => {
     setSelection(previous => {
       if (!ranges.length) return undefined
-      if (previous?.markdown === markdown && JSON.stringify(previous.ranges) === JSON.stringify(ranges)) return previous
+      if (previous?.markdown === markdown && previous.ranges.length === ranges.length
+        && ranges.every((range, index) => range.from === previous.ranges[index].from && range.to === previous.ranges[index].to)) return previous
       return { markdown, ranges }
     })
   }, [])
