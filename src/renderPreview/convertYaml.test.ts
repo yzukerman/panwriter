@@ -32,3 +32,23 @@ test('metadata serialization preserves values and Markdown body', () => {
   expect(parsed.meta).toEqual(doc.meta)
   expect(parsed.bodyMd.trim()).toBe(doc.bodyMd)
 })
+
+
+test.each([
+  '---\n---\nBody',
+  '---\r\ntitle: Draft\r\n---\r\nBody',
+  '\uFEFF---\ntitle: Draft\n...\nBody',
+])('body remains an exact suffix for source selection mapping: %s', md => {
+  const { bodyMd } = parseYaml(md)
+  expect(bodyMd.trim()).toBe('Body')
+  expect(md.slice(md.length - bodyMd.length)).toBe(bodyMd)
+})
+
+test('sequence YAML remains prose', () => {
+  const md = '---\n- item\n---\nBody'
+  expect(parseYaml(md).bodyMd).toBe(md)
+})
+
+test('null YAML is treated as empty metadata', () => {
+  expect(parseYaml('---\nnull\n---\nBody')).toEqual({ yaml: 'null', bodyMd: '\nBody', meta: {} })
+})

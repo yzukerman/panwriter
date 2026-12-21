@@ -29,6 +29,9 @@ export type Action = {
   type: 'toggleMetaEditorOpen';
 }
 | {
+  type: 'toggleStatistics';
+}
+| {
   type: 'togglePaginated';
 }
 | {

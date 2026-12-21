@@ -1,5 +1,13 @@
 import { expect, test } from '@jest/globals'
-import { analyzeDocument, getSelectionStatistics, getTextStatistics, mergeRanges } from './textStatistics'
+import { analyzeDocument as analyzeBody, getSelectionStatistics, mergeRanges } from './textStatistics'
+
+import { parseYaml } from '../renderPreview/convertYaml'
+
+const analyzeDocument = (markdown: string) => {
+  const { bodyMd } = parseYaml(markdown)
+  return analyzeBody(bodyMd, markdown.length - bodyMd.length)
+}
+const getTextStatistics = (markdown: string) => analyzeDocument(markdown).statistics
 
 test('counts words, Unicode code points, sentences, and readable blocks', () => {
   expect(getTextStatistics('Hello world! How are you?\n\nFine.')).toEqual({

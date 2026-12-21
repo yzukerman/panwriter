@@ -5,6 +5,7 @@ import { formatReadabilityGrade, getReadabilityScores, ReadabilityScores } from 
 
 interface Props {
   markdown: string;
+  sourceOffset?: number;
   ranges: readonly TextRange[];
 }
 
@@ -16,14 +17,14 @@ const details = (statistics: TextStatistics) =>
   `${statistics.charactersWithoutWhitespace.toLocaleString()} characters without whitespace; `
   + `${statistics.sentences.toLocaleString()} sentences; ${statistics.paragraphs.toLocaleString()} paragraphs`
 
-export const StatisticsBar = ({ markdown, ranges }: Props) => {
-  const [analysis, setAnalysis] = useState<{ markdown: string; document: DocumentStatistics; readability: ReadabilityScores | null }>()
+export const StatisticsBar = ({ markdown, ranges, sourceOffset = 0 }: Props) => {
+  const [analysis, setAnalysis] = useState<{ markdown: string; sourceOffset: number; document: DocumentStatistics; readability: ReadabilityScores | null }>()
   const [failed, setFailed] = useState(false)
   useEffect(() => {
     const timer = setTimeout(() => {
       try {
-        const document = analyzeDocument(markdown)
-        setAnalysis({ markdown, document, readability: getReadabilityScores(document) })
+        const document = analyzeDocument(markdown, sourceOffset)
+        setAnalysis({ markdown, sourceOffset, document, readability: getReadabilityScores(document) })
         setFailed(false)
       } catch {
         // A parser/plugin error must never interrupt editing or discard source.
@@ -31,14 +32,14 @@ export const StatisticsBar = ({ markdown, ranges }: Props) => {
       }
     }, 120)
     return () => clearTimeout(timer)
-  }, [markdown])
+  }, [markdown, sourceOffset])
 
-  const selection = useMemo(() => analysis?.markdown === markdown && ranges.some(range => range.from !== range.to)
-    ? getSelectionStatistics(analysis.document, ranges, markdown.length)
-    : undefined, [analysis, markdown, ranges])
+  const selection = useMemo(() => analysis?.markdown === markdown && analysis.sourceOffset === sourceOffset && ranges.some(range => range.from !== range.to)
+    ? getSelectionStatistics(analysis.document, ranges, markdown.length + sourceOffset)
+    : undefined, [analysis, markdown, ranges, sourceOffset])
 
   return (
-    <div className='statisticsbar' role='group' aria-label='Text statistics' aria-busy={!failed && analysis?.markdown !== markdown}>
+    <div className='statisticsbar' role='group' aria-label='Text statistics' aria-busy={!failed && (analysis?.markdown !== markdown || analysis?.sourceOffset !== sourceOffset)}>
       { failed ? 'Statistics unavailable' : analysis ? <>
         <span tabIndex={0} title={details(analysis.document.statistics)}
           aria-label={`Document: ${counts(analysis.document.statistics)}; ${details(analysis.document.statistics)}`}>

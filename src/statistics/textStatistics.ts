@@ -2,7 +2,6 @@ import markdownIt from 'markdown-it'
 import markdownItPandoc from 'markdown-it-pandoc'
 import Token from 'markdown-it/lib/token'
 import ParserInline from 'markdown-it/lib/parser_inline'
-import { load as loadYaml } from 'js-yaml'
 
 export interface TextStatistics {
   words: number;
@@ -157,29 +156,16 @@ export const mergeRanges = (ranges: readonly TextRange[], length: number): TextR
   return merged
 }
 
-/** Analyze once per document revision; selections reuse these mapped prose blocks. */
-export const analyzeDocument = (markdown: string): DocumentStatistics => {
-  const frontMatter = /^(?:\uFEFF)?---[ \t]*\r?\n(?:[\s\S]*?\r?\n)?(?:---|\.\.\.)[ \t]*(?:\r?\n|$)/.exec(markdown)
-  let offset = 0
-  if (frontMatter) {
-    try {
-      const yaml = frontMatter[0].replace(/^(?:\uFEFF)?---[^\n]*\n/, '').replace(/(?:---|\.\.\.)[ \t]*(?:\r?\n)?$/, '')
-      const data = loadYaml(yaml)
-      // An opening horizontal rule is not enough to identify metadata. Only
-      // valid YAML mappings (or empty headers) are front matter.
-      if (data == null || (typeof data === 'object' && !Array.isArray(data))) offset = frontMatter[0].length
-    } catch {
-      // Malformed front matter remains readable Markdown, including selections.
-    }
-  }
+/** Analyze doc.bodyMd; sourceOffset maps body positions back to the full editor source. */
+export const analyzeDocument = (markdown: string, sourceOffset = 0): DocumentStatistics => {
   let body = ''
   const positions: number[] = []
-  for (let i = offset; i < markdown.length; i++) {
-    positions.push(i)
+  for (let i = 0; i < markdown.length; i++) {
+    positions.push(i + sourceOffset)
     body += markdown[i] === '\r' ? '\n' : markdown[i]
     if (markdown[i] === '\r' && markdown[i + 1] === '\n') i++
   }
-  positions.push(markdown.length)
+  positions.push(markdown.length + sourceOffset)
   const lineStarts = [0]
   for (let i = 0; i < body.length; i++) if (body[i] === '\n') lineStarts.push(i + 1)
   const tokens = parser.parse(body, {})

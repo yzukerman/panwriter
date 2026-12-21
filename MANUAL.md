@@ -4,140 +4,18 @@ title: PanWriter Manual
 
 ## Text statistics
 
-The compact statistics bar shows live document word and character counts, plus
-counts for selected text. Multiple selections are combined without counting
-overlapping source ranges twice. Use `View → Toggle Status Bar` to hide or
-show it in the current window. The choice is saved locally and restored for new
-windows and app launches. Existing windows keep their current visibility until
-toggled; the last saved choice is used for new windows. If local storage is
-unavailable, the bar defaults to visible and can still be toggled.
-Hover over either count (or focus it with a screen reader) for characters without
-whitespace, sentences, and paragraphs. Selection counts disappear when the
-selection collapses or the editor is hidden.
+The status bar shows document word and character counts, plus counts for selected
+text. Hover over a count for additional details. Counts describe readable Markdown,
+excluding metadata, code blocks, math, and image references.
 
-Counts describe readable Markdown, not source length: headings, list text, link
-labels, inline code, and footnote prose contribute. YAML front matter, fenced and
-indented code blocks, link destinations/titles, formatting markers, images, HTML
-blocks, and `$…$`, `$$…$$`, `\(…\)`, or `\[…\]` math do not. HTML tags are never
-executed for analysis.
-Whitespace within a readable block is normalized to one space, and blocks are
-separated by two newlines. Thus indentation and Markdown's hard-break spaces do
-not increase the counts. “Characters” includes these spaces and block separators;
-“without whitespace” excludes spaces, tabs, newlines, and other Unicode whitespace.
+Use `View → Toggle Status Bar` to show or hide it; the choice is remembered.
 
-Characters are Unicode code points, not UTF-16 units or grapheme clusters: `📝`
-counts as one, while a letter followed by a combining accent counts as two.
-Words contain Unicode letters/numbers and combining marks; contractions and
-internally hyphenated words count as one. Punctuation and emoji alone are not
-words. Scripts that do not separate words with spaces use contiguous letter runs;
-this is not a language-specific word segmenter. Sentence boundaries use the
-runtime's English `Intl.Segmenter` heuristic; abbreviations and ellipses can be
-ambiguous. A trailing fragment containing words counts as a sentence. Paragraphs
-are nonempty readable blocks, including headings, list items, and table cells.
-Disjoint selections are counted separately, so separate fragments do not join
-into a word or add artificial separators between ranges.
-
-### Flesch–Kincaid grade and reading ease estimates
-
-The status bar shows **FK grade (English)** and **FK reading ease** (Flesch
-Reading Ease). Both describe the whole document, even when text is selected.
-Values are displayed to one decimal. Higher reading ease means easier text,
-typically on a 0–100 scale; negative scores are shown as zero, while values above
-100 are retained. These estimates describe text complexity, not writing quality
-or technical accuracy.
-
-The grade display depends on the unrounded reading ease score:
-
-| Reading ease | Grade display |
-| --- | --- |
-| 0 to below 30 | College graduate |
-| 30 through 50 | College |
-| Above 50 | Numeric US school grade |
-
-The underlying numeric grade is retained, including negative grades. Empty text
-or unsupported scripts show `—` for both measures.
-
-Reading ease uses `206.835 − 1.015 × words/sentences − 84.6 × syllables/words`
-([formula reference](https://www.ihs.gov/sites/healthcommunications/themes/responsive2017/display_objects/documents/Readability_Tools.pdf)).
-The grade formula is `0.39 × words/sentences + 11.8 × syllables/words − 15.59`
-([formula reference](https://languagelog.ldc.upenn.edu/myl/LibermanSHEL12.pdf)).
-
-Both formulas use the same readable Markdown blocks as the counts. Accented
-Latin letters are normalized for the syllable heuristic. Tokens containing
-numbers (including dates, decades such as `1950s`, and product names such as
-`59FIFTY`) are omitted from readability word and syllable totals. Sentence
-fragments containing only omitted tokens are excluded from the readability
-sentence total. The displayed document word count still includes numbers. This
-omission avoids guessing context-dependent number pronunciations.
-
-Only valid YAML mappings or empty headers are excluded as front matter; malformed
-headers remain readable Markdown.
-
-Syllables are estimated from English vowel groups, with a silent-final-e rule,
-consonant-le handling, and separate hyphenated components. This is a spelling
-heuristic, not a pronunciation dictionary. Irregular words, names, acronyms, and
-short passages can produce misleading results. English is not detected: other
-languages written with unaccented Latin letters can still produce a number that
-must not be interpreted as a valid grade. Hover or focus the grade for its caveat.
-No dependency is added; analysis reuses the existing debounce and cached document.
-
-Manual checks:
-
-- Type English prose and confirm both estimates update after typing stops.
-- Edit code, math, or link destinations; both estimates should stay unchanged.
-- Select text; selection counts should update while readability stays document-wide.
-- Empty the document; both estimates should show `—`.
-- Enter `Biogeographical.`; expect `FK reading ease: 0.0` and a grade label of
-  `College graduate`.
-- Try English paragraphs with accented names, dates, `1950s`, and `59FIFTY`;
-  these should not make both estimates unavailable.
-- Hide and reopen the bar and narrow the window; the statistics should remain
-  accessible without changing the document or its dirty state.
-
-Readability verification on Linux: 77 unit/component tests, both TypeScript
-checks, renderer and Electron lint, and production build. Full-document Electron
-checks exercised accented names, dates, decades, product names, and actual
-CodeMirror selections. The user confirmed the grade labels in manual testing.
-Native macOS/Windows verification remains outstanding. No reading-time feature
-or new dependency is included.
-
-### Statistics implementation notes
-
-`src/statistics/textStatistics.ts` is independent of React, CodeMirror, Electron,
-and the DOM. It uses a private instance of the existing Markdown/Pandoc parser
-and retains source positions through inline parsing. This lets selection counts
-exclude code, math, and link destinations even when only their contents are
-selected, without reparsing incomplete selected Markdown. Source offsets use
-CodeMirror's UTF-16 convention; displayed characters use Unicode code points.
-The UI normalizes line endings only for analysis so CodeMirror's LF offsets
-also work with newly opened CRLF files; the saved document is not normalized.
-Decoded entities contribute their visible character even if only part of their
-source is selected. The parser's inline token loop/collapse integration is
-version-sensitive and covered by Markdown/Pandoc regression fixtures; review
-those fixtures when updating the parser. No new dependency is required; the
-adapted MIT-licensed markdown-it loop retains its copyright and permission notice.
-
-Document analysis is debounced by 120 ms and cached for selection updates.
-Hiding the bar cancels pending work; statistics never modify document state,
-the dirty flag, saved Markdown, preview rendering, or export output. Very large
-documents still require a full synchronous analysis after the debounce; no worker
-or incremental parser is introduced. macOS/Windows menu, display, and selection
-behavior should also be checked natively before release.
-
-Run `npm test -- --watchAll=false --runInBand`, `npm run lint`,
-`npm run tsc -- --noEmit`, and `npm exec -- tsc -p electron --noEmit`.
-Existing React/CodeMirror and React Scripts/TypeScript peer conflicts require
-`npm ci --legacy-peer-deps`; dependency versions remain unchanged.
-
-Development verification on Linux used Node 24.12.0: 38 unit/component tests,
-renderer/Electron TypeScript and ESLint, and a minified production build passed.
-A real Electron/CodeMirror smoke check covered live counts, overlapping and
-multiple selections, unchanged source/dirty state, the View menu toggle, CRLF
-selection offsets, preview-only mode, and light/dark/narrow layouts. A 106,250-character Node benchmark took about
-149 ms for document analysis and 11 ms for 50 selection ranges; timings depend
-on the machine and document. Production checks use `GENERATE_SOURCEMAP=false`
-to avoid existing missing-source-map warnings in markdown-it-gridtables without
-changing dependency versions. Native macOS and Windows checks remain outstanding.
+**FK grade (English)** and **FK reading ease** estimate document-wide English
+reading difficulty using approximate syllable counts. Higher ease means easier
+text. Ease below 30 displays “College graduate”; 30–50 displays “College”; above
+50 displays a numeric US school grade. Empty or unsupported text displays `—`.
+These estimates can be misleading for short passages, names, and acronyms;
+English is not detected, and words containing numbers are omitted from scoring.
 
 ## Export preview to PDF
 
